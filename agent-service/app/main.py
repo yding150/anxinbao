@@ -69,9 +69,11 @@ async def handle_application_error(
         },
     )
 
-
+from app.modules.chat.router import router as chat_router
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
+
+app.include_router(chat_router)
 app.include_router(product_router)
 app.include_router(chat_thread_router)
 
