@@ -58,7 +58,7 @@ services:
   # ---------- 向量库本体 ----------
   standalone:
     container_name: milvus-standalone
-    image: milvusdb/milvus:v2.6.0
+    image: milvusdb/milvus:v3.0.0
     restart: unless-stopped
     command: ["milvus", "run", "standalone"]
     security_opt:
@@ -68,6 +68,7 @@ services:
       MINIO_ADDRESS: minio:9000
       MINIO_ACCESS_KEY_ID: minioadmin
       MINIO_SECRET_ACCESS_KEY: minioadmin
+      MILVUS_DASHSCOPE_API_KEY: ${MILVUS_DASHSCOPE_API_KEY}
     volumes:
       - ./volumes/milvus:/var/lib/milvus
     healthcheck:
