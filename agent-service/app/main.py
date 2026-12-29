@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
+
 from app.core.config import settings
 from app.core.exceptions import ApplicationError
 from app.core.logging import configure_logging, get_logger
@@ -21,12 +22,13 @@ async def lifespan(app: FastAPI):
     logger.info(f"【{settings.app.name}】应用启动中...")
     from app.infra.database import check_database, close_database
     from app.infra.checkpointer import init_checkpointer, close_checkpointer
+    from app.agents.orchestrator import init_insurance_orchestrator
     from app.agents.insurance_advisor import init_insurance_agent
     from app.rag import close_rag  # 导入模块就会初始化
     try:
         await check_database()
         checkpointer = await init_checkpointer()
-        app.state.agent = init_insurance_agent(checkpointer)
+        app.state.agent = init_insurance_orchestrator(checkpointer)
         yield
     finally:
         logger.info("应用关闭中... ")

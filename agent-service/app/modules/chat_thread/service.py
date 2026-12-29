@@ -69,6 +69,7 @@ class ChatThreadService:
 
         config = {"configurable": {"thread_id": str(thread_id)}}
         snapshot = await self.agent.aget_state(config)
+        additional_infos = snapshot.values.get("additional_info", {})
 
         messages = []
         for message in snapshot.values.get("messages", []):
@@ -80,9 +81,25 @@ class ChatThreadService:
                 continue
 
             if message.text:
-                messages.append(ChatMessageResponse(role=role, content=message.text))
+                messages.append(
+                    ChatMessageResponse(
+                        role=role,
+                        content=message.text,
+                        additional_info=additional_infos.get(message.id),
+                    )
+                )
+
+        interrupts = None
+        if hasattr(snapshot, "interrupts") and snapshot.interrupts:
+            interrupts = snapshot.interrupts
+        elif hasattr(snapshot, "tasks") and snapshot.tasks:
+            for task in snapshot.tasks:
+                if hasattr(task, "interrupts") and task.interrupts:
+                    interrupts = task.interrupts
+                    break
 
         return ChatHistoryResponse(
             thread_id=thread_id,
             messages=messages,
+            interrupt=interrupts[0].value if interrupts else None,
         )

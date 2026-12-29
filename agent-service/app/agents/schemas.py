@@ -1,8 +1,21 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Any, Annotated
 
 from langgraph.graph import MessagesState
 from pydantic import BaseModel, Field
+
+
+AdditionalInfo = dict[str, Any]
+
+def merge_additional_info(
+    left: dict[str, AdditionalInfo],
+    right: dict[str, AdditionalInfo],
+) -> dict[str, AdditionalInfo]:
+    if not left:
+        return right or {}
+    if not right:
+        return left
+    return {**left, **right}
 
 
 @dataclass(frozen=True)
@@ -34,3 +47,7 @@ class InsuranceAgentState(MessagesState):
 
     previous_workflow: Intent
     active_workflow: Intent
+    additional_info: Annotated[
+        dict[str, AdditionalInfo],
+        merge_additional_info,
+    ]

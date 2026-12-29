@@ -16,11 +16,12 @@ SYSTEM_PROMPT = """
 - 给用户推荐保险方案时，必须先查询候选产品，根据用户画像，推荐合适的保险组合，再调用工具保存方案。
 - 回答保险产品的条款问题时，必须先调用query_product_clause查询对应产品的保险条款，再根据检索结果回答。
 - 你的回答必须是基于检索到的保险条款，不要编造保险条款中没有的信息。如果没有相关条款，如实告知用户。
+- 回答中的每个事实陈述必须紧跟[source_id]的引用标记。例如：这款产品的等待期为180天。[ref-001]
 - 回答要简短、精确，不要长篇大论。
 
 """
 
-def init_insurance_agent(checkpointer: AsyncPostgresSaver):
+def init_insurance_agent():
     """初始化保险顾问Agent"""
 
     model = init_chat_model(
@@ -34,7 +35,7 @@ def init_insurance_agent(checkpointer: AsyncPostgresSaver):
         model=model,
         tools=[query_candidate_products, save_insurance_plan, query_product_clause],
         system_prompt=SYSTEM_PROMPT,
-        checkpointer=checkpointer,
+        checkpointer=True,
         context_schema=InsuranceAgentContext,
     )
 

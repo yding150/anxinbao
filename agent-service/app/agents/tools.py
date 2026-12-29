@@ -1,8 +1,11 @@
+import json
 from decimal import Decimal
 
 from langchain.tools import tool
 from fastapi.encoders import jsonable_encoder
+from langgraph.config import get_stream_writer
 from langgraph.prebuilt import ToolRuntime
+from langgraph.types import interrupt
 
 from app.agents.schemas import InsuranceAgentContext
 from app.infra.database import AsyncSessionFactory
@@ -46,9 +49,22 @@ async def save_insurance_plan(
     runtime: ToolRuntime[InsuranceAgentContext],
 ) -> dict[str, str]:
     """
-    保存当前用户的保险推荐方案。
+    请用户确认后，保存当前保险推荐方案。
     当你查询完候选产品后，根据用户画像、候选产品生成保险组合方案，保存到数据库
     """
+
+    decision = interrupt(
+        {
+            "plan": plan.model_dump(mode="json"),
+            "confirm_info": "是否确认保存这份保险推荐方案？",
+            "action": ["approve", "reject"],
+        }
+    )
+
+    if decision.get("action") != "approve":
+        return {
+            "message": f"用户取消保存保险方案, 原因:{decision.get('reject_reason')}"
+        }
 
     async with AsyncSessionFactory() as session:
         service = InsurancePlanService(session)
@@ -81,8 +97,21 @@ async def query_product_clause(
     if not chunks:
         return "没有查询到相关保险条款。"
 
-    return "\n\n".join(
-        f"章节：{' > '.join(chunk.section_path)}\n"
-        f"内容：{chunk.content}"
-        for chunk in chunks
-    )
+    # 把model转换字典数据
+    sources = {
+        # 给文档编号，最终格式 {"ref-001": {"content": ""}}
+        f"ref-{i:03d}": {
+            "product_id": chunk.product_id,
+            "clause_name": chunk.clause_name,
+            "section_path": chunk.section_path,
+            "content": chunk.content,
+        }
+        for i, chunk in enumerate(chunks, start=1)
+    }
+
+    # 把sources写到自定义事件中
+    writer = get_stream_writer()
+    writer({"type": "additional_info", "data": sources})
+
+    # 以JSON格式返回
+    return json.dumps(sources, ensure_ascii=False)
